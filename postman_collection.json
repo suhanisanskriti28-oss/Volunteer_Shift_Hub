@@ -1,0 +1,251 @@
+{
+  "info": {
+    "name": "Volunteer Shift Hub - Lab 02",
+    "description": "Postman collection for all 13 Lab 02 endpoints in Volunteer Shift Hub.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "organizerId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "shiftId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Organizer Profiles",
+      "item": [
+        {
+          "name": "Create Organizer Profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes riverside cleanups\",\n  \"causes\": [\"environment\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "List All Organizer Profiles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Get Organizer Profile by ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            }
+          }
+        },
+        {
+          "name": "Replace Organizer Profile (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes weekly riverside cleanups and habitat restoration\",\n  \"causes\": [\"environment\", \"water\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Organizer Profile (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mission\": \"Updated mission via PATCH\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            }
+          }
+        },
+        {
+          "name": "Search Organizer Profiles by Tag",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search?tag=environment",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "search"],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "environment"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Volunteer Shifts",
+      "item": [
+        {
+          "name": "Create Volunteer Shift",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Saturday 09:00 at the east entrance\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"]
+            }
+          }
+        },
+        {
+          "name": "List All Volunteer Shifts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"]
+            }
+          }
+        },
+        {
+          "name": "Get Volunteer Shift by ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{shiftId}}"]
+            }
+          }
+        },
+        {
+          "name": "Replace Volunteer Shift (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Sunday 10:00 at the west pier\",\n  \"causeTags\": [\"cleanup\", \"recycling\"],\n  \"ownerId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{shiftId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Volunteer Shift (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated Riverside Sorting Shift\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{shiftId}}"]
+            }
+          }
+        },
+        {
+          "name": "Search Volunteer Shifts by Tag",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=cleanup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "cleanup"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Volunteer Shifts by Owner",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "by-owner", "{{organizerId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
