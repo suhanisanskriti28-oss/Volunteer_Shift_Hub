@@ -1,4 +1,5 @@
-# Volunteer Shift Hub (Lab 02)
+# Volunteer Shift Hub
+(Lab 02)
 
 A Spring Boot REST API for managing **Organizer Profiles** and their **Volunteer Shifts**, backed by PostgreSQL and Spring Data JPA.
 
