@@ -7,7 +7,14 @@ A Spring Boot REST API for managing **Organizer Profiles** and **Volunteer Shift
 
 ## 1. Project Overview
 
-Volunteer Shift Hub allows organizations to register organizer profiles and publish volunteer shift listings under those profiles. Each shift belongs to exactly one existing organizer profile. Both resources support case-insensitive tag search, pagination, strict input validation, and consistent JSON error responses.
+Volunteer Shift Hub solves the problem of coordinating community volunteer opportunities by giving organizer groups a structured backend to publish, categorize, and update shift listings. Organizations register an organizer profile and manage volunteer shifts owned by that profile.
+
+### Key Features
+
+- **Organizer & Shift Management**: Full create, read, replace (`PUT`), and partial update (`PATCH`) workflows for organizer profiles and volunteer shifts.
+- **Case-Insensitive Tag Search**: Search organizers by `causes` and shifts by `causeTags` using exact, case-insensitive matching.
+- **Database-Level Pagination**: Paginated collection endpoints (`page`, `size`) sorted by `id` ascending.
+- **Strict Input Validation & Error Handling**: Jakarta Bean Validation on request bodies, path IDs, and query parameters with consistent JSON `ErrorResponse` payloads.
 
 ---
 
@@ -26,7 +33,7 @@ Volunteer Shift Hub allows organizations to register organizer profiles and publ
 
 ## 3. Prerequisites & Database Setup
 
-- Java 17+
+- Java 17+ (JDK 17 or higher) and Maven (or the included `./mvnw` Maven Wrapper)
 - PostgreSQL 18.7 running on `localhost:5432`
 - Create both the development and isolated test databases:
   ```sql
@@ -36,10 +43,12 @@ Volunteer Shift Hub allows organizations to register organizer profiles and publ
 
 ### Environment Variable Configuration
 
-Both [src/main/resources/application.properties](src/main/resources/application.properties) and [src/test/resources/application.properties](src/test/resources/application.properties) read the database password from `DB_PASSWORD` (no hardcoded credentials):
+Both [src/main/resources/application.properties](src/main/resources/application.properties) and [src/test/resources/application.properties](src/test/resources/application.properties) read the database password from `DB_PASSWORD` (no hardcoded credentials).
+
+Use [.env.example](.env.example) as a reference template for required environment variables. Export `DB_PASSWORD` in your shell before running the application or tests (never commit a `.env` file or real passwords):
 
 ```bash
-export DB_PASSWORD=your_postgres_password
+export DB_PASSWORD=your_postgresql_password
 ```
 
 ---
@@ -47,9 +56,11 @@ export DB_PASSWORD=your_postgres_password
 ## 4. How to Run the Project
 
 ```bash
-export DB_PASSWORD=your_postgres_password
+export DB_PASSWORD=your_postgresql_password
 ./mvnw spring-boot:run
 ```
+
+Once started, access the API locally at `http://localhost:8080` (for example, `GET http://localhost:8080/api/profiles`).
 
 If port `8080` is already in use:
 
@@ -57,9 +68,54 @@ If port `8080` is already in use:
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081"
 ```
 
+### Importing the Postman Collection
+
+1. Open Postman and click **Import**.
+2. Select [postman_collection.json](postman_collection.json) from the project root.
+3. Ensure the `baseUrl` collection variable matches your running server (`http://localhost:8080` by default).
+
 ---
 
-## 5. API Endpoints (All 13 Endpoints)
+## 5. Project Folder Structure
+
+```text
+edu.sst.volunteershifthub
+├── VolunteerShiftHubApplication.java
+├── controller
+│   ├── OrganizerProfileController.java
+│   └── VolunteerShiftController.java
+├── dto
+│   ├── ErrorResponse.java
+│   ├── OrganizerProfileCreateRequest.java
+│   ├── OrganizerProfilePageResponse.java
+│   ├── OrganizerProfilePatchRequest.java
+│   ├── OrganizerProfileReplaceRequest.java
+│   ├── OrganizerProfileResponse.java
+│   ├── VolunteerShiftCreateRequest.java
+│   ├── VolunteerShiftPageResponse.java
+│   ├── VolunteerShiftPatchRequest.java
+│   ├── VolunteerShiftReplaceRequest.java
+│   └── VolunteerShiftResponse.java
+├── entity
+│   ├── OrganizerProfile.java
+│   └── VolunteerShift.java
+├── exception
+│   ├── DuplicateOrganizerProfileEmailException.java
+│   ├── GlobalExceptionHandler.java
+│   ├── InvalidRequestException.java
+│   ├── OrganizerProfileNotFoundException.java
+│   └── VolunteerShiftNotFoundException.java
+├── repository
+│   ├── OrganizerProfileRepository.java
+│   └── VolunteerShiftRepository.java
+└── service
+    ├── OrganizerProfileService.java
+    └── VolunteerShiftService.java
+```
+
+---
+
+## 6. API Endpoints (All 13 Endpoints)
 
 ### Organizer Profiles (`/api/profiles`)
 
@@ -86,7 +142,7 @@ If port `8080` is already in use:
 
 ---
 
-## 6. Validation Rules
+## 7. Validation Rules
 
 - **Organization name / shift title**: Required, nonblank, `2–100` characters after trimming.
 - **Contact email**: Required, valid email, max `254` characters.
@@ -98,7 +154,7 @@ If port `8080` is already in use:
 
 ---
 
-## 7. PATCH Semantics
+## 8. PATCH Semantics
 
 - Omitted fields remain unchanged.
 - Empty PATCH body `{}` is accepted as a valid no-op (`200 OK`).
@@ -107,7 +163,7 @@ If port `8080` is already in use:
 
 ---
 
-## 8. Pagination & Sample Responses
+## 9. Pagination & Sample Responses
 
 Every collection endpoint accepts:
 - `page`: default `0`, minimum `0`
@@ -139,7 +195,7 @@ Results are paginated at the database level via Spring Data JPA `Pageable` and s
 
 ---
 
-## 9. Error Response Structure & Status Codes
+## 10. Error Response Structure & Status Codes
 
 All errors return a consistent JSON `ErrorResponse`:
 
@@ -167,7 +223,7 @@ All errors return a consistent JSON `ErrorResponse`:
 
 ---
 
-## 10. Testing Instructions
+## 11. Testing Instructions
 
 Run the full test suite against the isolated `volunteer_shift_hub_test` database:
 
