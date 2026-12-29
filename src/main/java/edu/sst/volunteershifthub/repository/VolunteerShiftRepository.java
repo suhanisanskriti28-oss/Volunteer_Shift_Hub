@@ -1,16 +1,23 @@
 package edu.sst.volunteershifthub.repository;
 
 import edu.sst.volunteershifthub.entity.VolunteerShift;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface VolunteerShiftRepository extends JpaRepository<VolunteerShift, Long> {
 
-    // Match a complete cause tag case-insensitively and return each shift at most once.
-    @Query("SELECT DISTINCT s FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(t) = LOWER(:tag)")
-    List<VolunteerShift> findDistinctByTag(@Param("tag") String tag);
+    @Override
+    Page<VolunteerShift> findAll(Pageable pageable);
 
-    List<VolunteerShift> findByOwner_Id(Long ownerId);
+    // Match a complete cause tag case-insensitively with an accurate distinct count for pagination.
+    @Query(
+        value = "SELECT DISTINCT s FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(t) = LOWER(:tag)",
+        countQuery = "SELECT COUNT(DISTINCT s) FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(t) = LOWER(:tag)"
+    )
+    Page<VolunteerShift> findDistinctByTag(@Param("tag") String tag, Pageable pageable);
+
+    Page<VolunteerShift> findByOwner_Id(Long ownerId, Pageable pageable);
 }

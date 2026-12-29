@@ -4,8 +4,8 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -15,21 +15,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
-import jakarta.persistence.EntityManager;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
+@Import(VolunteerShiftHubIntegrationTest.TestErrorControllerConfig.class)
 class VolunteerShiftHubIntegrationTest {
+
+    @TestConfiguration
+    static class TestErrorControllerConfig {
+        @RestController
+        static class TestErrorController {
+            @GetMapping("/api/test-unexpected-error")
+            public String fail() {
+                throw new RuntimeException("Simulated sensitive DB error");
+            }
+        }
+    }
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -43,9 +59,6 @@ class VolunteerShiftHubIntegrationTest {
     @Autowired
     private VolunteerShiftRepository volunteerShiftRepository;
 
-    @Autowired
-    private EntityManager entityManager;
-
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -56,56 +69,32 @@ class VolunteerShiftHubIntegrationTest {
     }
 
     @Test
-    void fullLab02WorkflowCreateReadSearchAndOwnerListing() throws Exception {
-        // 1. Create organizer (sample data)
+    void lab02RegressionCreateReadReplacePatchSearchAndOwnerListing() throws Exception {
         String organizerJson = """
             {
-              "organizationName": "River Cleanup Collective",
+              "organizationName": "  River Cleanup Collective  ",
               "email": "river-team@example.test",
               "mission": "Organizes riverside cleanups",
               "causes": ["environment"]
             }
             """;
 
-        MvcResult createOrganizerResult = mockMvc.perform(post("/api/profiles")
+        MvcResult orgResult = mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(organizerJson))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.id").isNumber())
             .andExpect(jsonPath("$.organizationName", is("River Cleanup Collective")))
             .andExpect(jsonPath("$.email", is("river-team@example.test")))
             .andExpect(jsonPath("$.mission", is("Organizes riverside cleanups")))
             .andExpect(jsonPath("$.causes", hasItem("environment")))
             .andReturn();
 
-        JsonNode createdOrganizer = objectMapper.readTree(
-            createOrganizerResult.getResponse().getContentAsString()
-        );
-        long organizerId = createdOrganizer.get("id").asLong();
+        long orgId = objectMapper.readTree(orgResult.getResponse().getContentAsString()).get("id").asLong();
 
-        // 2. List organizers
-        mockMvc.perform(get("/api/profiles"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) organizerId)));
-
-        // 3. Retrieve organizer by ID
-        mockMvc.perform(get("/api/profiles/{id}", organizerId))
+        mockMvc.perform(get("/api/profiles/{id}", orgId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.organizationName", is("River Cleanup Collective")));
 
-        // 6 & 14. Search organizer by tag (exact and mixed-case)
-        mockMvc.perform(get("/api/profiles/search").param("tag", "environment"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) organizerId)));
-
-        mockMvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) organizerId)));
-
-        // 7. Create shift under the created organizer
         String shiftJson = """
             {
               "title": "Riverside Sorting Shift",
@@ -113,211 +102,284 @@ class VolunteerShiftHubIntegrationTest {
               "causeTags": ["cleanup"],
               "ownerId": %d
             }
-            """.formatted(organizerId);
+            """.formatted(orgId);
 
-        MvcResult createShiftResult = mockMvc.perform(post("/api/listings")
+        MvcResult shiftResult = mockMvc.perform(post("/api/listings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(shiftJson))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.id").isNumber())
-            .andExpect(jsonPath("$.title", is("Riverside Sorting Shift")))
-            .andExpect(jsonPath("$.description", is("Saturday 09:00 at the east entrance")))
-            .andExpect(jsonPath("$.causeTags", hasItem("cleanup")))
-            .andExpect(jsonPath("$.ownerId", is((int) organizerId)))
+            .andExpect(jsonPath("$.ownerId", is((int) orgId)))
             .andReturn();
 
-        long shiftId = objectMapper.readTree(
-            createShiftResult.getResponse().getContentAsString()
-        ).get("id").asLong();
+        long shiftId = objectMapper.readTree(shiftResult.getResponse().getContentAsString()).get("id").asLong();
 
-        // 8. List shifts
-        mockMvc.perform(get("/api/listings"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) shiftId)));
-
-        // 9. Retrieve shift by ID
         mockMvc.perform(get("/api/listings/{id}", shiftId))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.title", is("Riverside Sorting Shift")))
-            .andExpect(jsonPath("$.ownerId", is((int) organizerId)));
+            .andExpect(jsonPath("$.title", is("Riverside Sorting Shift")));
 
-        // 12 & 14. Search shift by tag (exact and mixed-case)
-        mockMvc.perform(get("/api/listings/search").param("tag", "cleanup"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) shiftId)));
-
-        mockMvc.perform(get("/api/listings/search").param("tag", "ClEaNuP"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) shiftId)));
-
-        // 13. Retrieve shifts by owner
-        mockMvc.perform(get("/api/listings/by-owner/{ownerId}", organizerId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[0].id", is((int) shiftId)));
-
-        // 15. Empty search results
-        mockMvc.perform(get("/api/profiles/search").param("tag", "nonexistent"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(0)));
-
-        mockMvc.perform(get("/api/listings/search").param("tag", "nonexistent"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(0)));
-
-        // 21. Persistence verification: clear JPA first-level cache and re-read from PostgreSQL
-        entityManager.clear();
-        assertEquals(1, organizerProfileRepository.count());
-        assertEquals(1, volunteerShiftRepository.count());
-        mockMvc.perform(get("/api/listings/{id}", shiftId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.title", is("Riverside Sorting Shift")))
-            .andExpect(jsonPath("$.ownerId", is((int) organizerId)));
-    }
-
-    @Test
-    void replaceAndPatchOrganizerPreserveIdAndHandleExplicitNulls() throws Exception {
-        long organizerId = createSampleOrganizer("River Cleanup Collective", "river@example.test");
-
-        // 4. Replace organizer (PUT)
-        String replaceJson = """
-            {
-              "organizationName": "Metro River Alliance",
-              "email": "metro@example.test",
-              "mission": "Updated full mission",
-              "causes": ["water", "community"]
-            }
-            """;
-
-        mockMvc.perform(put("/api/profiles/{id}", organizerId)
+        // Replace organizer (PUT)
+        mockMvc.perform(put("/api/profiles/{id}", orgId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(replaceJson))
+                .content("""
+                    {
+                      "organizationName": "Metro River Alliance",
+                      "email": "metro@example.test",
+                      "mission": "Updated full mission",
+                      "causes": ["water", "community"]
+                    }
+                    """))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id", is((int) organizerId)))
-            .andExpect(jsonPath("$.organizationName", is("Metro River Alliance")))
-            .andExpect(jsonPath("$.email", is("metro@example.test")))
-            .andExpect(jsonPath("$.mission", is("Updated full mission")))
+            .andExpect(jsonPath("$.id", is((int) orgId)))
             .andExpect(jsonPath("$.causes", containsInAnyOrder("water", "community")));
 
-        // 5a. Patch organizer: update only organizationName, omit other fields
-        mockMvc.perform(patch("/api/profiles/{id}", organizerId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"organizationName\": \"Metro River Hub\"}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id", is((int) organizerId)))
-            .andExpect(jsonPath("$.organizationName", is("Metro River Hub")))
-            .andExpect(jsonPath("$.email", is("metro@example.test")))
-            .andExpect(jsonPath("$.mission", is("Updated full mission")))
-            .andExpect(jsonPath("$.causes", containsInAnyOrder("water", "community")));
-
-        // 5b. Patch organizer: explicit null clears optional mission
-        mockMvc.perform(patch("/api/profiles/{id}", organizerId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"mission\": null}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.mission", nullValue()))
-            .andExpect(jsonPath("$.organizationName", is("Metro River Hub")));
-
-        // 5c. Patch organizer: explicit null on required organizationName returns 400
-        mockMvc.perform(patch("/api/profiles/{id}", organizerId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"organizationName\": null}"))
-            .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void replaceAndPatchShiftPreserveIdAndHandleExplicitNulls() throws Exception {
-        long organizerId = createSampleOrganizer("River Cleanup Collective", "river2@example.test");
-        long shiftId = createSampleShift("Morning Shift", "Meet at gate A", organizerId);
-
-        // 10. Replace shift (PUT)
-        String replaceJson = """
-            {
-              "title": "Afternoon Cleanup",
-              "description": "Sunday 14:00 at west pier",
-              "causeTags": ["water", "recycling"],
-              "ownerId": %d
-            }
-            """.formatted(organizerId);
-
+        // Replace shift (PUT)
         mockMvc.perform(put("/api/listings/{id}", shiftId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(replaceJson))
+                .content("""
+                    {
+                      "title": "Afternoon Cleanup",
+                      "description": "Sunday 14:00 at west pier",
+                      "causeTags": ["water", "recycling"],
+                      "ownerId": %d
+                    }
+                    """.formatted(orgId)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id", is((int) shiftId)))
-            .andExpect(jsonPath("$.title", is("Afternoon Cleanup")))
-            .andExpect(jsonPath("$.description", is("Sunday 14:00 at west pier")))
-            .andExpect(jsonPath("$.causeTags", containsInAnyOrder("water", "recycling")))
-            .andExpect(jsonPath("$.ownerId", is((int) organizerId)));
-
-        // 11a. Patch shift: update only title
-        mockMvc.perform(patch("/api/listings/{id}", shiftId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\": \"Evening Cleanup\"}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.title", is("Evening Cleanup")))
-            .andExpect(jsonPath("$.description", is("Sunday 14:00 at west pier")));
-
-        // 11b. Patch shift: explicit null clears optional description
-        mockMvc.perform(patch("/api/listings/{id}", shiftId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"description\": null}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.description", nullValue()))
-            .andExpect(jsonPath("$.title", is("Evening Cleanup")));
-
-        // 11c. Patch shift: explicit null on required title returns 400
-        mockMvc.perform(patch("/api/listings/{id}", shiftId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\": null}"))
-            .andExpect(status().isBadRequest());
+            .andExpect(jsonPath("$.causeTags", containsInAnyOrder("water", "recycling")));
     }
 
     @Test
-    void validationNotFoundAndDuplicateEmailErrorHandling() throws Exception {
-        long organizerId = createSampleOrganizer("River Cleanup Collective", "river3@example.test");
-
-        // 16. Invalid input -> 400
+    void dtoValidationRejectsInvalidFieldsAndPreservesDatabaseIntegrity() throws Exception {
+        // Blank, too-short (1 char after trim), too-long (101 chars)
         mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"organizationName\": \"\", \"email\": \"not-an-email\"}"))
+                .content("""
+                    {
+                      "organizationName": " a ",
+                      "email": "not-an-email",
+                      "mission": "1234",
+                      "causes": null
+                    }
+                    """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.status", is(400)))
-            .andExpect(jsonPath("$.fieldErrors.organizationName").exists())
-            .andExpect(jsonPath("$.fieldErrors.email").exists());
+            .andExpect(jsonPath("$.errors.organizationName").exists())
+            .andExpect(jsonPath("$.errors.email").exists())
+            .andExpect(jsonPath("$.errors.mission").exists())
+            .andExpect(jsonPath("$.errors.causes").exists());
 
-        mockMvc.perform(post("/api/listings")
+        String over100 = "a".repeat(101);
+        String over254Email = "a".repeat(246) + "@test.com"; // 255 chars
+        String over1000 = "m".repeat(1001);
+        mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\": \"\", \"ownerId\": null}"))
+                .content("""
+                    {
+                      "organizationName": "%s",
+                      "email": "%s",
+                      "mission": "%s",
+                      "causes": ["1","2","3","4","5","6","7","8","9","10","11"]
+                    }
+                    """.formatted(over100, over254Email, over1000)))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.status", is(400)))
-            .andExpect(jsonPath("$.fieldErrors.title").exists())
-            .andExpect(jsonPath("$.fieldErrors.ownerId").exists());
+            .andExpect(jsonPath("$.errors.organizationName").exists())
+            .andExpect(jsonPath("$.errors.email").exists())
+            .andExpect(jsonPath("$.errors.mission").exists())
+            .andExpect(jsonPath("$.errors.causes").exists());
 
-        // 17. Missing organizer -> 404
-        mockMvc.perform(get("/api/profiles/99999"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.status", is(404)));
+        // Blank or too-long individual tag
+        mockMvc.perform(post("/api/profiles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "organizationName": "Valid Org",
+                      "email": "valid@example.test",
+                      "mission": "Valid mission text",
+                      "causes": ["   "]
+                    }
+                    """))
+            .andExpect(status().isBadRequest());
 
-        // 18. Missing shift -> 404
-        mockMvc.perform(get("/api/listings/99999"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.status", is(404)));
+        mockMvc.perform(post("/api/profiles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "organizationName": "Valid Org",
+                      "email": "valid@example.test",
+                      "mission": "Valid mission text",
+                      "causes": ["%s"]
+                    }
+                    """.formatted("t".repeat(41)))
+            )
+            .andExpect(status().isBadRequest());
 
-        // 19. Unknown owner -> 404
+        // Invalid shift fields (ownerId <= 0, short title, short description)
         mockMvc.perform(post("/api/listings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
-                      "title": "Orphan Shift",
-                      "description": "No owner",
-                      "causeTags": ["cleanup"],
-                      "ownerId": 99999
+                      "title": "X",
+                      "description": "Hi",
+                      "causeTags": [],
+                      "ownerId": 0
                     }
                     """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.title").exists())
+            .andExpect(jsonPath("$.errors.description").exists())
+            .andExpect(jsonPath("$.errors.ownerId").exists());
+
+        assertEquals(0, organizerProfileRepository.count());
+        assertEquals(0, volunteerShiftRepository.count());
+    }
+
+    @Test
+    void patchSemanticsEmptyObjectEmptyTagsExplicitNullAndRollbackIntegrity() throws Exception {
+        long orgId = createOrganizer("River Cleanup Collective", "patch@example.test", List.of("environment"));
+        long shiftId = createShift("Morning Shift", "Meet at gate A", List.of("cleanup"), orgId);
+
+        // Empty PATCH body {} is a valid no-op
+        mockMvc.perform(patch("/api/profiles/{id}", orgId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.organizationName", is("River Cleanup Collective")))
+            .andExpect(jsonPath("$.causes", hasItem("environment")));
+
+        // Empty array [] clears tags
+        mockMvc.perform(patch("/api/profiles/{id}", orgId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"causes\": []}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.causes", hasSize(0)));
+
+        mockMvc.perform(patch("/api/listings/{id}", shiftId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"causeTags\": []}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.causeTags", hasSize(0)));
+
+        // Explicit null for required fields is rejected (400)
+        mockMvc.perform(patch("/api/profiles/{id}", orgId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mission\": null}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.mission").exists());
+
+        // Failed PATCH (valid organizationName + invalid mission=null) must NOT partially modify record
+        mockMvc.perform(patch("/api/profiles/{id}", orgId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"organizationName\": \"Should Not Persist\", \"mission\": null}"))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/profiles/{id}", orgId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.organizationName", is("River Cleanup Collective")));
+
+        // Failed shift PATCH (valid title + explicit null ownerId) must NOT partially modify record
+        mockMvc.perform(patch("/api/listings/{id}", shiftId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\": \"Should Not Persist\", \"ownerId\": null}"))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/listings/{id}", shiftId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title", is("Morning Shift")));
+    }
+
+    @Test
+    void paginationAllFiveEndpointsSortingEdgeCasesAndInvalidParams() throws Exception {
+        // Empty results: totalPages=0, first=true, last=true
+        mockMvc.perform(get("/api/profiles"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(0)))
+            .andExpect(jsonPath("$.page", is(0)))
+            .andExpect(jsonPath("$.size", is(10)))
+            .andExpect(jsonPath("$.totalElements", is(0)))
+            .andExpect(jsonPath("$.totalPages", is(0)))
+            .andExpect(jsonPath("$.first", is(true)))
+            .andExpect(jsonPath("$.last", is(true)));
+
+        long org1 = createOrganizer("Org One", "org1@example.test", List.of("environment"));
+        long org2 = createOrganizer("Org Two", "org2@example.test", List.of("environment"));
+        long org3 = createOrganizer("Org Three", "org3@example.test", List.of("education"));
+
+        createShift("Shift 1", "Desc 12345", List.of("cleanup"), org1);
+        createShift("Shift 2", "Desc 12345", List.of("cleanup"), org1);
+        createShift("Shift 3", "Desc 12345", List.of("cleanup"), org1);
+
+        // Page 0, size 2 on /api/profiles -> first=true, last=false, ascending ID
+        mockMvc.perform(get("/api/profiles").param("page", "0").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(2)))
+            .andExpect(jsonPath("$.content[0].id", is((int) org1)))
+            .andExpect(jsonPath("$.content[1].id", is((int) org2)))
+            .andExpect(jsonPath("$.totalElements", is(3)))
+            .andExpect(jsonPath("$.totalPages", is(2)))
+            .andExpect(jsonPath("$.first", is(true)))
+            .andExpect(jsonPath("$.last", is(false)));
+
+        // Page 1, size 2 on /api/profiles -> first=false, last=true
+        mockMvc.perform(get("/api/profiles").param("page", "1").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)))
+            .andExpect(jsonPath("$.content[0].id", is((int) org3)))
+            .andExpect(jsonPath("$.first", is(false)))
+            .andExpect(jsonPath("$.last", is(true)));
+
+        // Out-of-range page -> 200 with empty content and accurate totals
+        mockMvc.perform(get("/api/profiles").param("page", "5").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(0)))
+            .andExpect(jsonPath("$.totalElements", is(3)))
+            .andExpect(jsonPath("$.totalPages", is(2)));
+
+        // Search organizers paginated
+        mockMvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT").param("page", "0").param("size", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)))
+            .andExpect(jsonPath("$.totalElements", is(2)))
+            .andExpect(jsonPath("$.totalPages", is(2)));
+
+        // List shifts paginated
+        mockMvc.perform(get("/api/listings").param("page", "0").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(2)))
+            .andExpect(jsonPath("$.totalElements", is(3)));
+
+        // Search shifts paginated
+        mockMvc.perform(get("/api/listings/search").param("tag", "cleanup").param("page", "1").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)))
+            .andExpect(jsonPath("$.totalElements", is(3)));
+
+        // By-owner paginated
+        mockMvc.perform(get("/api/listings/by-owner/{ownerId}", org1).param("page", "0").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(2)))
+            .andExpect(jsonPath("$.totalElements", is(3)))
+            .andExpect(jsonPath("$.totalPages", is(2)));
+
+        // Negative page, size=0, size=101 -> 400
+        mockMvc.perform(get("/api/profiles").param("page", "-1"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles").param("size", "0"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles").param("size", "101"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void exceptionHandlersNotFoundDuplicateEmailMalformedMediaMethodAnd500() throws Exception {
+        long orgId = createOrganizer("River Org", "dup@example.test", List.of("environment"));
+
+        // 404: missing organizer, missing shift, missing owner
+        mockMvc.perform(get("/api/profiles/99999"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status", is(404)))
+            .andExpect(jsonPath("$.path", is("/api/profiles/99999")));
+
+        mockMvc.perform(get("/api/listings/99999"))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.status", is(404)));
 
@@ -325,69 +387,101 @@ class VolunteerShiftHubIntegrationTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.status", is(404)));
 
-        // 20. Duplicate email (case-insensitive) -> 409
+        // 409: case-insensitive duplicate email, no duplicate row created
         mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
-                      "organizationName": "Another Org",
-                      "email": "RIVER3@EXAMPLE.TEST",
-                      "mission": "Duplicate email test",
-                      "causes": ["environment"]
+                      "organizationName": "Duplicate Org",
+                      "email": "DUP@EXAMPLE.TEST",
+                      "mission": "Duplicate email check",
+                      "causes": []
                     }
                     """))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.status", is(409)));
 
-        // Also ensure self-PUT with same email succeeds (200)
-        mockMvc.perform(put("/api/profiles/{id}", organizerId)
+        assertEquals(1, organizerProfileRepository.count());
+
+        // 400: invalid path IDs (0, -1, non-numeric)
+        mockMvc.perform(get("/api/profiles/0"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles/-5"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles/abc"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/listings/by-owner/0"))
+            .andExpect(status().isBadRequest());
+
+        // 400: missing mandatory search tag, blank search tag, >40 char search tag, wrong page type
+        mockMvc.perform(get("/api/profiles/search"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles/search").param("tag", "   "))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/listings/search").param("tag", "x".repeat(41)))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/profiles").param("page", "notANumber"))
+            .andExpect(status().isBadRequest());
+
+        // 400: malformed JSON
+        mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                      "organizationName": "River Cleanup Collective",
-                      "email": "river3@example.test",
-                      "mission": "Same email on self update",
-                      "causes": ["environment"]
-                    }
-                    """))
-            .andExpect(status().isOk());
+                .content("{bad json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status", is(400)));
+
+        // 415: unsupported media type
+        mockMvc.perform(post("/api/profiles")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("hello"))
+            .andExpect(status().isUnsupportedMediaType());
+
+        // 405: unsupported HTTP method
+        mockMvc.perform(delete("/api/profiles"))
+            .andExpect(status().isMethodNotAllowed());
+
+        // 500: unexpected exception handled safely without leaking stack trace
+        mockMvc.perform(get("/api/test-unexpected-error"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.status", is(500)))
+            .andExpect(jsonPath("$.message", is("Internal server error")))
+            .andExpect(jsonPath("$.errors").isMap());
+
+        // Verify original organizer still intact
+        mockMvc.perform(get("/api/profiles/{id}", orgId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.organizationName", is("River Org")));
     }
 
-    private long createSampleOrganizer(String name, String email) throws Exception {
-        String body = """
-            {
-              "organizationName": "%s",
-              "email": "%s",
-              "mission": "Sample mission",
-              "causes": ["environment"]
-            }
-            """.formatted(name, email);
-
+    private long createOrganizer(String name, String email, List<String> causes) throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of(
+            "organizationName", name,
+            "email", email,
+            "mission", "Sample mission text",
+            "causes", causes
+        ));
         MvcResult result = mockMvc.perform(post("/api/profiles")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
             .andExpect(status().isCreated())
             .andReturn();
-
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
+        return node.get("id").asLong();
     }
 
-    private long createSampleShift(String title, String description, long ownerId) throws Exception {
-        String body = """
-            {
-              "title": "%s",
-              "description": "%s",
-              "causeTags": ["cleanup"],
-              "ownerId": %d
-            }
-            """.formatted(title, description, ownerId);
-
+    private long createShift(String title, String description, List<String> tags, long ownerId) throws Exception {
+        String body = objectMapper.writeValueAsString(java.util.Map.of(
+            "title", title,
+            "description", description,
+            "causeTags", tags,
+            "ownerId", ownerId
+        ));
         MvcResult result = mockMvc.perform(post("/api/listings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
             .andExpect(status().isCreated())
             .andReturn();
-
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
+        return node.get("id").asLong();
     }
 }

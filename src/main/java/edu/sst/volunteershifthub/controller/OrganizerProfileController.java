@@ -1,14 +1,19 @@
 package edu.sst.volunteershifthub.controller;
 
 import edu.sst.volunteershifthub.dto.OrganizerProfileCreateRequest;
+import edu.sst.volunteershifthub.dto.OrganizerProfilePageResponse;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Validated
 @RestController
 @RequestMapping("/api/profiles")
 public class OrganizerProfileController {
@@ -38,18 +44,23 @@ public class OrganizerProfileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<OrganizerProfileResponse>> findAll() {
-        return ResponseEntity.ok(organizerProfileService.findAll());
+    public ResponseEntity<OrganizerProfilePageResponse> findAll(
+        @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or greater") int page,
+        @RequestParam(defaultValue = "10") @Min(value = 1, message = "Size must be at least 1") @Max(value = 100, message = "Size must not exceed 100") int size
+    ) {
+        return ResponseEntity.ok(organizerProfileService.findAll(page, size));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<OrganizerProfileResponse> findById(@PathVariable Long id) {
+    public ResponseEntity<OrganizerProfileResponse> findById(
+        @PathVariable @Positive(message = "ID must be a positive integer") Long id
+    ) {
         return ResponseEntity.ok(organizerProfileService.findById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<OrganizerProfileResponse> replace(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "ID must be a positive integer") Long id,
         @Valid @RequestBody OrganizerProfileReplaceRequest request
     ) {
         return ResponseEntity.ok(organizerProfileService.replace(id, request));
@@ -57,16 +68,18 @@ public class OrganizerProfileController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<OrganizerProfileResponse> patch(
-        @PathVariable Long id,
+        @PathVariable @Positive(message = "ID must be a positive integer") Long id,
         @Valid @RequestBody OrganizerProfilePatchRequest request
     ) {
         return ResponseEntity.ok(organizerProfileService.patch(id, request));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<OrganizerProfileResponse>> searchByTag(
-        @RequestParam(defaultValue = "") String tag
+    public ResponseEntity<OrganizerProfilePageResponse> searchByTag(
+        @RequestParam @NotBlank(message = "Tag is required") String tag,
+        @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or greater") int page,
+        @RequestParam(defaultValue = "10") @Min(value = 1, message = "Size must be at least 1") @Max(value = 100, message = "Size must not exceed 100") int size
     ) {
-        return ResponseEntity.ok(organizerProfileService.searchByTag(tag));
+        return ResponseEntity.ok(organizerProfileService.searchByTag(tag, page, size));
     }
 }

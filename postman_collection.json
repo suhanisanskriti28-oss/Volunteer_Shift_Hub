@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Volunteer Shift Hub - Lab 02",
-    "description": "Postman collection for all 13 Lab 02 endpoints in Volunteer Shift Hub.",
+    "name": "Volunteer Shift Hub - Lab 03",
+    "description": "Postman collection for all 13 Lab 03 endpoints, pagination, validation, and error scenarios.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -29,12 +29,7 @@
           "name": "Create Organizer Profile",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes riverside cleanups\",\n  \"causes\": [\"environment\"]\n}"
@@ -47,13 +42,17 @@
           }
         },
         {
-          "name": "List All Organizer Profiles",
+          "name": "List Organizer Profiles (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles",
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles"]
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -72,12 +71,7 @@
           "name": "Replace Organizer Profile (PUT)",
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"organizationName\": \"River Cleanup Collective\",\n  \"email\": \"river-team@example.test\",\n  \"mission\": \"Organizes weekly riverside cleanups and habitat restoration\",\n  \"causes\": [\"environment\", \"water\"]\n}"
@@ -93,12 +87,7 @@
           "name": "Patch Organizer Profile (PATCH)",
           "request": {
             "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mission\": \"Updated mission via PATCH\"\n}"
@@ -111,18 +100,17 @@
           }
         },
         {
-          "name": "Search Organizer Profiles by Tag",
+          "name": "Search Organizer Profiles by Tag (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=environment",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=environment&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "environment"
-                }
+                { "key": "tag", "value": "environment" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
@@ -136,12 +124,7 @@
           "name": "Create Volunteer Shift",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Saturday 09:00 at the east entrance\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": 1\n}"
@@ -154,13 +137,17 @@
           }
         },
         {
-          "name": "List All Volunteer Shifts",
+          "name": "List Volunteer Shifts (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -179,12 +166,7 @@
           "name": "Replace Volunteer Shift (PUT)",
           "request": {
             "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Sunday 10:00 at the west pier\",\n  \"causeTags\": [\"cleanup\", \"recycling\"],\n  \"ownerId\": 1\n}"
@@ -200,12 +182,7 @@
           "name": "Patch Volunteer Shift (PATCH)",
           "request": {
             "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Updated Riverside Sorting Shift\"\n}"
@@ -218,30 +195,107 @@
           }
         },
         {
-          "name": "Search Volunteer Shifts by Tag",
+          "name": "Search Volunteer Shifts by Tag (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=cleanup",
+              "raw": "{{baseUrl}}/api/listings/search?tag=cleanup&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "cleanup"
-                }
+                { "key": "tag", "value": "cleanup" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Get Volunteer Shifts by Owner",
+          "name": "Get Volunteer Shifts by Owner (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/{{organizerId}}",
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{organizerId}}?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "{{organizerId}}"]
+              "path": ["api", "listings", "by-owner", "{{organizerId}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation & Error Scenarios",
+      "item": [
+        {
+          "name": "Invalid Organizer Input (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"a\",\n  \"email\": \"invalid-email\",\n  \"mission\": \"hi\",\n  \"causes\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Pagination Params (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=-1&size=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "-1" },
+                { "key": "size", "value": "101" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid Path ID (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "0"]
+            }
+          }
+        },
+        {
+          "name": "Missing Organizer Profile (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "99999"]
+            }
+          }
+        },
+        {
+          "name": "Duplicate Organizer Email (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Another Org\",\n  \"email\": \"RIVER-TEAM@EXAMPLE.TEST\",\n  \"mission\": \"Testing duplicate email conflict\",\n  \"causes\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
             }
           }
         }

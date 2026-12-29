@@ -1,7 +1,9 @@
 package edu.sst.volunteershifthub.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -11,17 +13,23 @@ import java.util.Set;
  */
 public class VolunteerShiftPatchRequest {
 
-    @Size(max = 255, message = "Title must not exceed 255 characters")
+    @Size(min = 2, max = 100, message = "Title must be between 2 and 100 characters")
     private String title;
     private boolean titleSpecified;
 
-    @Size(max = 2000, message = "Description must not exceed 2000 characters")
+    @Size(min = 5, max = 1000, message = "Description must be between 5 and 1000 characters")
     private String description;
     private boolean descriptionSpecified;
 
-    private Set<@NotBlank(message = "Cause tag must not be blank") String> causeTags;
+    @Size(max = 10, message = "Cause tags must not exceed 10 items")
+    private Set<
+        @NotBlank(message = "Cause tag must not be blank")
+        @Size(min = 1, max = 40, message = "Cause tag must be between 1 and 40 characters")
+        String
+    > causeTags;
     private boolean causeTagsSpecified;
 
+    @Positive(message = "Owner ID must be a positive integer")
     private Long ownerId;
     private boolean ownerIdSpecified;
 
@@ -33,7 +41,7 @@ public class VolunteerShiftPatchRequest {
     }
 
     public void setTitle(String title) {
-        this.title = title;
+        this.title = title != null ? title.trim() : null;
         this.titleSpecified = true;
     }
 
@@ -46,7 +54,7 @@ public class VolunteerShiftPatchRequest {
     }
 
     public void setDescription(String description) {
-        this.description = description;
+        this.description = description != null ? description.trim() : null;
         this.descriptionSpecified = true;
     }
 
@@ -59,7 +67,15 @@ public class VolunteerShiftPatchRequest {
     }
 
     public void setCauseTags(Set<String> causeTags) {
-        this.causeTags = causeTags;
+        if (causeTags == null) {
+            this.causeTags = null;
+        } else {
+            Set<String> trimmed = new LinkedHashSet<>();
+            for (String tag : causeTags) {
+                trimmed.add(tag != null ? tag.trim() : null);
+            }
+            this.causeTags = trimmed;
+        }
         this.causeTagsSpecified = true;
     }
 

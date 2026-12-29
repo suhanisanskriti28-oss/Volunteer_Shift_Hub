@@ -3,6 +3,7 @@ package edu.sst.volunteershifthub.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -12,20 +13,25 @@ import java.util.Set;
  */
 public class OrganizerProfilePatchRequest {
 
-    @Size(max = 255, message = "Organization name must not exceed 255 characters")
+    @Size(min = 2, max = 100, message = "Organization name must be between 2 and 100 characters")
     private String organizationName;
     private boolean organizationNameSpecified;
 
     @Email(message = "Email must be a valid email address")
-    @Size(max = 255, message = "Email must not exceed 255 characters")
+    @Size(max = 254, message = "Email must not exceed 254 characters")
     private String email;
     private boolean emailSpecified;
 
-    @Size(max = 1000, message = "Mission must not exceed 1000 characters")
+    @Size(min = 5, max = 1000, message = "Mission must be between 5 and 1000 characters")
     private String mission;
     private boolean missionSpecified;
 
-    private Set<@NotBlank(message = "Cause tag must not be blank") String> causes;
+    @Size(max = 10, message = "Causes must not exceed 10 items")
+    private Set<
+        @NotBlank(message = "Cause tag must not be blank")
+        @Size(min = 1, max = 40, message = "Cause tag must be between 1 and 40 characters")
+        String
+    > causes;
     private boolean causesSpecified;
 
     public OrganizerProfilePatchRequest() {
@@ -36,7 +42,7 @@ public class OrganizerProfilePatchRequest {
     }
 
     public void setOrganizationName(String organizationName) {
-        this.organizationName = organizationName;
+        this.organizationName = organizationName != null ? organizationName.trim() : null;
         this.organizationNameSpecified = true;
     }
 
@@ -49,7 +55,7 @@ public class OrganizerProfilePatchRequest {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email != null ? email.trim() : null;
         this.emailSpecified = true;
     }
 
@@ -62,7 +68,7 @@ public class OrganizerProfilePatchRequest {
     }
 
     public void setMission(String mission) {
-        this.mission = mission;
+        this.mission = mission != null ? mission.trim() : null;
         this.missionSpecified = true;
     }
 
@@ -75,7 +81,15 @@ public class OrganizerProfilePatchRequest {
     }
 
     public void setCauses(Set<String> causes) {
-        this.causes = causes;
+        if (causes == null) {
+            this.causes = null;
+        } else {
+            Set<String> trimmed = new LinkedHashSet<>();
+            for (String tag : causes) {
+                trimmed.add(tag != null ? tag.trim() : null);
+            }
+            this.causes = trimmed;
+        }
         this.causesSpecified = true;
     }
 
