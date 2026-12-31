@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Volunteer Shift Hub - Lab 03",
-    "description": "Postman collection for all 13 Lab 03 endpoints, pagination, validation, and error scenarios.",
+    "description": "Postman collection for all 13 Volunteer Shift Hub endpoints, pagination, validation, PATCH semantics, and error handling.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -24,9 +24,29 @@
   "item": [
     {
       "name": "Organizer Profiles",
+      "description": "CRUD, PATCH semantics, and tag search endpoints for OrganizerProfile (/api/profiles).",
       "item": [
         {
           "name": "Create Organizer Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Response is JSON with profile fields', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('id', 'organizationName', 'email', 'mission', 'causes');",
+                  "    pm.collectionVariables.set('organizerId', body.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -38,11 +58,31 @@
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
-            }
+            },
+            "description": "Creates a new organizer profile and saves the returned id into {{organizerId}}."
           }
         },
         {
-          "name": "List Organizer Profiles (Paginated)",
+          "name": "List Organizer Profiles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contains pagination metadata', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last');",
+                  "    pm.expect(body.content).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -53,22 +93,60 @@
                 { "key": "page", "value": "0" },
                 { "key": "size", "value": "10" }
               ]
-            }
+            },
+            "description": "Fetches a paginated list of organizer profiles sorted by id ascending."
           }
         },
         {
           "name": "Get Organizer Profile by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has organizer fields', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('id', 'organizationName', 'email', 'mission', 'causes');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "{{organizerId}}"]
-            }
+            },
+            "description": "Fetches a single organizer profile by its positive integer ID."
           }
         },
         {
           "name": "Replace Organizer Profile (PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updated profile fields returned', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.causes).to.include('water');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -80,11 +158,31 @@
               "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "{{organizerId}}"]
-            }
+            },
+            "description": "Replaces the full editable state of an organizer profile while preserving its id."
           }
         },
         {
-          "name": "Patch Organizer Profile (PATCH)",
+          "name": "Patch Organizer Profile - Partial Update (Omitted Fields Unchanged)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Only mission updated; other fields preserved', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.mission).to.eql('Updated mission via PATCH');",
+                  "    pm.expect(body.organizationName).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -96,11 +194,100 @@
               "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "{{organizerId}}"]
-            }
+            },
+            "description": "Updates only mission; omitted fields remain unchanged."
           }
         },
         {
-          "name": "Search Organizer Profiles by Tag (Paginated)",
+          "name": "Patch Organizer Profile - Empty Object No-Op ({})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK for empty PATCH {}', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns valid profile JSON', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('id');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            },
+            "description": "Sends an empty JSON object {} as a valid no-op PATCH request."
+          }
+        },
+        {
+          "name": "Patch Organizer Profile - Clear Causes ([])",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Causes array is cleared', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.causes).to.be.an('array').that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"causes\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            },
+            "description": "Clears the organizer causes collection using an empty array []."
+          }
+        },
+        {
+          "name": "Search Organizer Profiles by Tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has pagination structure', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -112,32 +299,72 @@
                 { "key": "page", "value": "0" },
                 { "key": "size", "value": "10" }
               ]
-            }
+            },
+            "description": "Searches organizer profiles by exact cause tag (case-insensitive) with pagination."
           }
         }
       ]
     },
     {
-      "name": "Volunteer Shifts",
+      "name": "Volunteer Listings",
+      "description": "CRUD, PATCH semantics, tag search, and owner-based listing endpoints (/api/listings).",
       "item": [
         {
-          "name": "Create Volunteer Shift",
+          "name": "Create Volunteer Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Response is JSON with listing fields', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('id', 'title', 'description', 'causeTags', 'ownerId');",
+                  "    pm.collectionVariables.set('shiftId', body.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Saturday 09:00 at the east entrance\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": 1\n}"
+              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Saturday 09:00 at the east entrance\",\n  \"causeTags\": [\"cleanup\"],\n  \"ownerId\": {{organizerId}}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/listings",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings"]
-            }
+            },
+            "description": "Creates a volunteer shift listing under {{organizerId}} and saves its id into {{shiftId}}."
           }
         },
         {
-          "name": "List Volunteer Shifts (Paginated)",
+          "name": "List Volunteer Listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contains pagination metadata', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -148,38 +375,95 @@
                 { "key": "page", "value": "0" },
                 { "key": "size", "value": "10" }
               ]
-            }
+            },
+            "description": "Fetches a paginated list of volunteer shift listings sorted by id ascending."
           }
         },
         {
-          "name": "Get Volunteer Shift by ID",
+          "name": "Get Volunteer Listing by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has listing fields', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('id', 'title', 'description', 'causeTags', 'ownerId');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "{{shiftId}}"]
-            }
+            },
+            "description": "Fetches a single volunteer shift listing by its positive integer ID."
           }
         },
         {
-          "name": "Replace Volunteer Shift (PUT)",
+          "name": "Replace Volunteer Listing (PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updated listing fields returned', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.causeTags).to.include('recycling');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Sunday 10:00 at the west pier\",\n  \"causeTags\": [\"cleanup\", \"recycling\"],\n  \"ownerId\": 1\n}"
+              "raw": "{\n  \"title\": \"Riverside Sorting Shift\",\n  \"description\": \"Sunday 10:00 at the west pier\",\n  \"causeTags\": [\"cleanup\", \"recycling\"],\n  \"ownerId\": {{organizerId}}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "{{shiftId}}"]
-            }
+            },
+            "description": "Replaces the full editable state of a volunteer shift listing while preserving its id."
           }
         },
         {
-          "name": "Patch Volunteer Shift (PATCH)",
+          "name": "Patch Volunteer Listing - Partial Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Title updated while other fields remain', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.title).to.eql('Updated Riverside Sorting Shift');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -191,11 +475,30 @@
               "raw": "{{baseUrl}}/api/listings/{{shiftId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "{{shiftId}}"]
-            }
+            },
+            "description": "Partially updates only title; omitted fields remain unchanged."
           }
         },
         {
-          "name": "Search Volunteer Shifts by Tag (Paginated)",
+          "name": "Search Volunteer Listings by Tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has pagination structure', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -207,11 +510,30 @@
                 { "key": "page", "value": "0" },
                 { "key": "size", "value": "10" }
               ]
-            }
+            },
+            "description": "Searches volunteer shift listings by exact cause tag (case-insensitive) with pagination."
           }
         },
         {
-          "name": "Get Volunteer Shifts by Owner (Paginated)",
+          "name": "Get Volunteer Listings by Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response has pagination structure', function () {",
+                  "    pm.response.to.be.json;",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -222,16 +544,143 @@
                 { "key": "page", "value": "0" },
                 { "key": "size", "value": "10" }
               ]
-            }
+            },
+            "description": "Fetches paginated volunteer shift listings belonging to an existing organizer."
           }
         }
       ]
     },
     {
-      "name": "Validation & Error Scenarios",
+      "name": "Pagination",
+      "description": "Examples demonstrating default pagination, custom page/size, and out-of-range page edge cases.",
+      "item": [
+        {
+          "name": "Profiles - Default Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Default page=0 and size=10', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.page).to.eql(0);",
+                  "    pm.expect(body.size).to.eql(10);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            },
+            "description": "Calls /api/profiles without query parameters to verify default page=0 and size=10."
+          }
+        },
+        {
+          "name": "Profiles - Custom Page and Size",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Pagination metadata matches requested page and size', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.page).to.eql(0);",
+                  "    pm.expect(body.size).to.eql(2);",
+                  "    pm.expect(body.content.length).to.be.at.most(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "2" }
+              ]
+            },
+            "description": "Fetches page 0 with size 2."
+          }
+        },
+        {
+          "name": "Listings - Out-of-Range Page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Out-of-range page returns empty content', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.be.an('array').that.is.empty;",
+                  "    pm.expect(body).to.have.property('totalElements');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings?page=99&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "99" },
+                { "key": "size", "value": "10" }
+              ]
+            },
+            "description": "Requests an out-of-range page and verifies 200 OK with empty content."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation and Error Handling",
+      "description": "Negative test cases verifying 400, 404, and 409 ErrorResponse payloads.",
       "item": [
         {
           "name": "Invalid Organizer Input (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ErrorResponse contains field errors', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.status).to.eql(400);",
+                  "    pm.expect(body.errors).to.have.property('organizationName');",
+                  "    pm.expect(body.errors).to.have.property('email');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -243,11 +692,64 @@
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
+            },
+            "description": "Submits invalid organizer fields to verify 400 Bad Request and field-level validation errors."
+          }
+        },
+        {
+          "name": "Patch Organizer - Explicit Null Required Field (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ErrorResponse rejects null mission', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.errors).to.have.property('mission');",
+                  "});"
+                ]
+              }
             }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mission\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{organizerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{organizerId}}"]
+            },
+            "description": "Verifies that explicit null for a required field in PATCH is rejected with 400 Bad Request."
           }
         },
         {
           "name": "Invalid Pagination Params (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
@@ -258,33 +760,179 @@
                 { "key": "page", "value": "-1" },
                 { "key": "size", "value": "101" }
               ]
-            }
+            },
+            "description": "Verifies negative page and size > 100 are rejected with 400 Bad Request."
           }
         },
         {
           "name": "Invalid Path ID (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/profiles/0",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "0"]
+            },
+            "description": "Verifies non-positive path ID (0) returns 400 Bad Request."
+          }
+        },
+        {
+          "name": "Missing Search Tag Parameter (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ErrorResponse identifies missing tag parameter', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.errors).to.have.property('tag');",
+                  "});"
+                ]
+              }
             }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "search"]
+            },
+            "description": "Verifies omitting mandatory tag query parameter returns 400 Bad Request."
           }
         },
         {
           "name": "Missing Organizer Profile (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.status).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/profiles/99999",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "99999"]
+            },
+            "description": "Verifies requesting a nonexistent organizer profile ID returns 404 Not Found."
+          }
+        },
+        {
+          "name": "Missing Volunteer Listing (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.status).to.eql(404);",
+                  "});"
+                ]
+              }
             }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "99999"]
+            },
+            "description": "Verifies requesting a nonexistent volunteer listing ID returns 404 Not Found."
+          }
+        },
+        {
+          "name": "Listings by Unknown Owner (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.status).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "by-owner", "99999"]
+            },
+            "description": "Verifies querying listings for a nonexistent owner ID returns 404 Not Found."
           }
         },
         {
           "name": "Duplicate Organizer Email (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('ErrorResponse structure is valid', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys('status', 'message', 'path', 'errors');",
+                  "    pm.expect(body.status).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -296,7 +944,8 @@
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
-            }
+            },
+            "description": "Verifies case-insensitive duplicate organizer email returns 409 Conflict."
           }
         }
       ]
